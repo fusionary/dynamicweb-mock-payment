@@ -4,6 +4,7 @@ using Dynamicweb.Ecommerce;
 using Dynamicweb.Ecommerce.Cart;
 using Dynamicweb.Ecommerce.Orders;
 using Dynamicweb.Ecommerce.Orders.Gateways;
+using Dynamicweb.Ecommerce.Prices;
 using Dynamicweb.Extensibility.AddIns;
 using Dynamicweb.Extensibility.Editors;
 using Dynamicweb.Frontend;
@@ -132,7 +133,7 @@ public class MockCardCheckoutHandler : CheckoutHandler, IParameterOptions, ISave
     }
 
     /// <summary>Error outcome, as EBizCharge: the order goes back to a cart at step 0, with the message.</summary>
-    private OutputResult Fail(Order order, string message)
+    private ContentOutputResult Fail(Order order, string message)
     {
         LogError(order, "Mock checkout failed: {0}", message);
         order.TransactionAmount = 0;
@@ -157,7 +158,7 @@ public class MockCardCheckoutHandler : CheckoutHandler, IParameterOptions, ISave
     }
 
     /// <summary>The order stays a cart and the customer sees why.</summary>
-    private OutputResult Refuse(Order order)
+    private ContentOutputResult Refuse(Order order)
     {
         if (!order.Complete) CheckoutDone(order);
         var host = DwContext.Current?.Request.Url.Host ?? "";
@@ -172,13 +173,13 @@ public class MockCardCheckoutHandler : CheckoutHandler, IParameterOptions, ISave
 
     public string UseSavedCard(Order order)
     {
-        if (!HostAllowed(order)) return ((ContentOutputResult)Refuse(order)).Content;
+        if (!HostAllowed(order)) return Refuse(order).Content;
 
         var card = Services.PaymentCard.GetById(order.SavedCardId);
-        if (card is null || card.UserID != order.CustomerAccessUserId)
+        if (card is null || card.UserID != order.CustomerAccessUserId || card.PaymentID != order.PaymentMethodId)
         {
-            LogError(order, "Saved card {0} is missing or belongs to another user", order.SavedCardId);
-            return ((ContentOutputResult)Fail(order, "The saved card cannot be used. Your order was not placed.")).Content;
+            LogError(order, "Saved card {0} is missing, belongs to another user, or belongs to another payment method", order.SavedCardId);
+            return Fail(order, "The saved card cannot be used. Your order was not placed.").Content;
         }
 
         _maskedCardNumber = card.Identifier;
@@ -200,14 +201,17 @@ public class MockCardCheckoutHandler : CheckoutHandler, IParameterOptions, ISave
 
     public bool SplitCaptureSupported(Order order) => true;
 
-    public OrderCaptureInfo Capture(Order order) => Capture(order, order.Price.PricePIP, true);
+    public OrderCaptureInfo Capture(Order order) => Capture(order, order.Price.PricePIP + ExternalFeePip(order), true);
+
+    // DW compares a full capture against price + external payment fee (OrderService.Capture), so the mock does too.
+    private static long ExternalFeePip(Order order) => PriceHelper.ConvertToPIP(order.Currency, order.ExternalPaymentFee);
 
     public OrderCaptureInfo Capture(Order order, long amount, bool final)
     {
         if (order is null || string.IsNullOrEmpty(order.Id))
             return new OrderCaptureInfo(OrderCaptureInfo.OrderCaptureState.Failed, "Order not set");
 
-        var (state, message) = MockGateway.Capture(order.TransactionNumber, amount, order.Price.PricePIP, final);
+        var (state, message) = MockGateway.Capture(order.TransactionNumber, amount, order.Price.PricePIP, ExternalFeePip(order), final);
         LogEvent(order, "Message=\"{0}\" Amount=\"{1:f2}\"", DebuggingInfoType.CaptureResult, message, amount / 100d);
         return new OrderCaptureInfo(state switch
         {

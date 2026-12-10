@@ -108,11 +108,12 @@ public static class MockGateway
     public static string NewToken() => "mock_tok_" + Guid.NewGuid().ToString("N");
 
     /// <summary>
-    /// The EBizCharge capture rules. <paramref name="amount"/> and <paramref name="orderTotal"/>
-    /// are in minor units (price × 100), as DynamicWeb passes them.
+    /// The EBizCharge capture rules. All amounts are in minor units (price × 100), as DynamicWeb passes
+    /// them. The order total is the price plus the external payment fee, as in DW's own full-capture check.
     /// </summary>
-    public static (MockCaptureState State, string Message) Capture(string? transactionNumber, long amount, long orderTotal, bool final)
+    public static (MockCaptureState State, string Message) Capture(string? transactionNumber, long amount, long orderPrice, long externalFee, bool final)
     {
+        var orderTotal = orderPrice + externalFee;
         if (string.IsNullOrEmpty(transactionNumber)) return (MockCaptureState.Failed, "Transaction number not set");
         if (amount <= 0) return (MockCaptureState.Failed, "Amount to capture must be more than zero");
         if (amount > orderTotal) return (MockCaptureState.Failed, "Amount to capture should be less than order total");

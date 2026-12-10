@@ -11,6 +11,13 @@ the gateway's hosted form, it shows its own card form with a red **TEST PAYMENT*
 > The handler refuses to run on any host that is not in its **Allowed hosts** setting
 > (default `localhost`), but do not rely on that alone: keep it off production, and keep it out of
 > any `addins.lock` that a production deploy checks.
+>
+> The host guard is a safety net against a wrong install, **not access control**:
+> - It reads the request's Host header, which a client can spoof.
+> - The callback (`HandleRequest`) does not check who owns the order; anyone with the callback URL
+>   and order ID can complete that order.
+> - **Use test cards only.** The form posts the full card number to your server. The handler stores
+>   only the masked number, but a real card number still travels to, and through, the site.
 
 ## Test cards
 

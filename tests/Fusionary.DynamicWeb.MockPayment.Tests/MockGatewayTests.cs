@@ -86,27 +86,39 @@ public class MockGatewayTests
 
     [Fact]
     public void Capture_fails_without_a_transaction_number() =>
-        Assert.Equal(MockCaptureState.Failed, MockGateway.Capture("", 100, 1000, true).State);
+        Assert.Equal(MockCaptureState.Failed, MockGateway.Capture("", 100, 1000, 0, true).State);
 
     [Fact]
     public void Capture_fails_when_amount_is_more_than_the_order_total() =>
-        Assert.Equal(MockCaptureState.Failed, MockGateway.Capture("MOCK-1", 1001, 1000, true).State);
+        Assert.Equal(MockCaptureState.Failed, MockGateway.Capture("MOCK-1", 1001, 1000, 0, true).State);
 
     [Fact]
     public void Capture_fails_for_zero_amount() =>
-        Assert.Equal(MockCaptureState.Failed, MockGateway.Capture("MOCK-1", 0, 1000, true).State);
+        Assert.Equal(MockCaptureState.Failed, MockGateway.Capture("MOCK-1", 0, 1000, 0, true).State);
 
     [Fact]
     public void Capture_part_not_final_is_split() =>
-        Assert.Equal(MockCaptureState.Split, MockGateway.Capture("MOCK-1", 400, 1000, false).State);
+        Assert.Equal(MockCaptureState.Split, MockGateway.Capture("MOCK-1", 400, 1000, 0, false).State);
 
     [Fact]
     public void Capture_part_final_is_success() =>
-        Assert.Equal(MockCaptureState.Success, MockGateway.Capture("MOCK-1", 600, 1000, true).State);
+        Assert.Equal(MockCaptureState.Success, MockGateway.Capture("MOCK-1", 600, 1000, 0, true).State);
 
     [Fact]
     public void Capture_full_amount_is_success() =>
-        Assert.Equal(MockCaptureState.Success, MockGateway.Capture("MOCK-1", 1000, 1000, false).State);
+        Assert.Equal(MockCaptureState.Success, MockGateway.Capture("MOCK-1", 1000, 1000, 0, false).State);
+
+    [Fact]
+    public void Capture_full_amount_includes_the_external_payment_fee() =>
+        Assert.Equal(MockCaptureState.Success, MockGateway.Capture("MOCK-1", 1050, 1000, 50, false).State);
+
+    [Fact]
+    public void Capture_price_only_with_a_fee_is_a_split() =>
+        Assert.Equal(MockCaptureState.Split, MockGateway.Capture("MOCK-1", 1000, 1000, 50, false).State);
+
+    [Fact]
+    public void Capture_fails_above_price_plus_fee() =>
+        Assert.Equal(MockCaptureState.Failed, MockGateway.Capture("MOCK-1", 1051, 1000, 50, true).State);
 
     [Fact]
     public void NewTransactionNumber_has_the_mock_format()
