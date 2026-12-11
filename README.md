@@ -61,6 +61,48 @@ This is database config. Set it up in each environment's admin.
 4. Restrict the method to the shops, countries, and groups that need it, as for any other payment
    method.
 
+## Card fields on the payment step (inline mode)
+
+By default the customer clicks **Place order** and then types the card on the mock's own page.
+To take the card on the checkout payment step instead, put three inputs inside the cart form,
+so **Place order** posts them:
+
+| Field name | Value |
+|---|---|
+| `MockCardNumber` | Card number (spaces and dashes are allowed) |
+| `MockExpiry` | `MM/YY` or `MM/YYYY` |
+| `MockCvc` | 3 or 4 digits |
+
+When `MockCardNumber` is posted, `BeginCheckout` charges at once: approve goes straight to the
+receipt; decline and error go back to the cart, as on the hosted page. When the number fails
+validation (Luhn, expiry, CVC), the mock's own page shows with the error, because the order is
+already in checkout. When no card number is posted, the mock's page shows as before. So a site
+without the snippet still works.
+
+Render the inputs only when the selected payment method uses this handler. The `Paymethods` loop
+has no checkout-handler tag, so look the method up by its ID. A Swift `CartV2` example, in
+`Step/Helpers/PaymentMethods.cshtml` (inside the `ordersubmit` form):
+
+```razor
+@{
+	LoopItem selected = GetLoop("Paymethods").FirstOrDefault(p => p.GetBoolean("Ecom:Cart.Paymethod.IsSelected"));
+	string handler = selected == null ? "" : Dynamicweb.Ecommerce.Services.Payments
+		.GetPayment(selected.GetString("Ecom:Cart.Paymethod.ID"))?.CheckoutSystemName ?? "";
+	if (handler.StartsWith("Fusionary.DynamicWeb.MockPayment.MockCardCheckoutHandler,"))
+	{
+		<fieldset id="MockCardFields">
+			<input name="MockCardNumber" inputmode="numeric" autocomplete="off" required>
+			<input name="MockExpiry" autocomplete="off" placeholder="MM/YY" required>
+			<input name="MockCvc" inputmode="numeric" autocomplete="off" required>
+		</fieldset>
+	}
+}
+```
+
+When the customer picks a saved card, set the fieldset to `hidden` and `disabled`: a disabled
+fieldset posts nothing and skips the `required` check, so the saved card pays with no form. Give
+the Back and Edit buttons `formnovalidate`, so empty card fields do not block them.
+
 ## Saved cards
 
 When the cart asks to save the card (the checkout's "Save a new card" option, or a saved-card
@@ -70,7 +112,7 @@ saved card deletes only DynamicWeb's row.
 
 ## Not included
 
-ACH, embedded (iframe) mode, webhooks, refunds / void / cancel, recurring orders, 3-D Secure, and
+ACH, an iframe mode, webhooks, refunds / void / cancel, recurring orders, 3-D Secure, and
 any call to an outside service.
 
 ## Develop

@@ -38,6 +38,14 @@ public class MockCardCheckoutHandler : CheckoutHandler, IParameterOptions, ISave
 
     public override OutputResult BeginCheckout(Order order, CheckoutParameters parameters)
     {
+        // Inline mode: the cart template posted the card fields with Place order, so charge now.
+        var form = DwContext.Current?.Request.Form;
+        if (MockGateway.HasCardFields(form?["MockCardNumber"]))
+        {
+            LogEvent(order, "Mock checkout started with inline card fields");
+            return Charge(order, form!["MockCardNumber"], form["MockExpiry"], form["MockCvc"]);
+        }
+
         LogEvent(order, "Mock checkout started");
         return Content(RenderForm(order, error: null));
     }
@@ -49,8 +57,17 @@ public class MockCardCheckoutHandler : CheckoutHandler, IParameterOptions, ISave
         var request = DwContext.Current!.Request;
         if (request.QueryString["Action"] != "Submit") return Content(RenderForm(order, error: null));
 
-        var digits = MockGateway.Normalize(request.Form["MockCardNumber"]);
-        var error = MockGateway.Validate(digits, request.Form["MockExpiry"], request.Form["MockCvc"], DateTime.Today);
+        return Charge(order, request.Form["MockCardNumber"], request.Form["MockExpiry"], request.Form["MockCvc"]);
+    }
+
+    /// <summary>
+    /// Validate, then approve / decline / error. Both the hosted form and the inline cart fields end here.
+    /// A validation error shows the hosted form with the message: the order is already in checkout.
+    /// </summary>
+    private OutputResult Charge(Order order, string? cardNumber, string? expiry, string? cvc)
+    {
+        var digits = MockGateway.Normalize(cardNumber);
+        var error = MockGateway.Validate(digits, expiry, cvc, DateTime.Today);
         if (error is not null)
         {
             LogEvent(order, "Mock card form rejected: {0}", error);
