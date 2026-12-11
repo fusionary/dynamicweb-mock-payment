@@ -1,0 +1,50 @@
+name: release
+
+# Pull requests: build and test. A tag "v1.2.3": build and test that version, then attach the
+# .nupkg and the DLL to a GitHub Release.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Version
+        # Tag "v1.2.3" -> -p:Version=1.2.3 (strip the leading "v"); pull requests keep the csproj version.
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "VERSION_ARG=-p:Version=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          fi
+      - run: dotnet build -c Release -warnaserror $VERSION_ARG
+      - run: dotnet test -c Release --no-build $VERSION_ARG
+      # --no-build: pack the binary that was just tested.
+      - run: dotnet pack src/Fusionary.DynamicWeb.MockPayment -c Release --no-build -o out $VERSION_ARG
+      - run: cp src/Fusionary.DynamicWeb.MockPayment/bin/Release/net8.0/Fusionary.DynamicWeb.MockPayment.dll out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: out/
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # only this job can create the release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/*.nupkg out/*.dll --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
