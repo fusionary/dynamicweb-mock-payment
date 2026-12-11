@@ -20,15 +20,6 @@ public class MockGatewayTests
     public void IsValidCardNumber_checks_luhn_length_and_digits(string digits, bool expected) =>
         Assert.Equal(expected, MockGateway.IsValidCardNumber(digits));
 
-    [Theory]
-    [InlineData(null, false)]
-    [InlineData("", false)]
-    [InlineData("   ", false)]
-    [InlineData("4111 1111 1111 1111", true)]
-    [InlineData("123", true)] // Posted but invalid: the charge path validates it and shows the error.
-    public void HasCardFields_is_false_only_when_blank(string? cardNumber, bool expected) =>
-        Assert.Equal(expected, MockGateway.HasCardFields(cardNumber));
-
     [Fact]
     public void Normalize_removes_spaces_and_dashes_only() =>
         Assert.Equal("4111111111111111x", MockGateway.Normalize("4111 1111-1111 1111x"));

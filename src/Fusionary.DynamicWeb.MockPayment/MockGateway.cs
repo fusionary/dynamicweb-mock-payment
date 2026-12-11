@@ -23,9 +23,6 @@ public static class MockGateway
     public static string Normalize(string? cardNumber) =>
         (cardNumber ?? string.Empty).Replace(" ", string.Empty).Replace("-", string.Empty);
 
-    /// <summary>True when a card number was posted. Blank means "no inline fields": show the hosted form.</summary>
-    public static bool HasCardFields(string? cardNumber) => !string.IsNullOrWhiteSpace(cardNumber);
-
     /// <summary>True when <paramref name="digits"/> is 12–19 digits and passes the Luhn check.</summary>
     public static bool IsValidCardNumber(string digits)
     {

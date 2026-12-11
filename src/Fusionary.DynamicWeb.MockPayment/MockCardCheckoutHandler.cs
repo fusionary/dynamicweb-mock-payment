@@ -38,9 +38,13 @@ public class MockCardCheckoutHandler : CheckoutHandler, IParameterOptions, ISave
 
     public override OutputResult BeginCheckout(Order order, CheckoutParameters parameters)
     {
+        // A second Place order click on a paid order must not charge again.
+        if (order.Complete) return PassToCart(order);
+
         // Inline mode: the cart template posted the card fields with Place order, so charge now.
+        // Blank means no inline fields: show the hosted form.
         var form = DwContext.Current?.Request.Form;
-        if (MockGateway.HasCardFields(form?["MockCardNumber"]))
+        if (!string.IsNullOrWhiteSpace(form?["MockCardNumber"]))
         {
             LogEvent(order, "Mock checkout started with inline card fields");
             return Charge(order, form!["MockCardNumber"], form["MockExpiry"], form["MockCvc"]);
