@@ -15,10 +15,10 @@ namespace Fusionary.DynamicWeb.MockPayment;
 /// <summary>
 /// Test-only card checkout handler. It copies the DW9 EBizCharge handler's behavior (Sale / AuthOnly,
 /// approve / decline / error, saved cards, partial capture), but renders its own card form and calls
-/// no gateway. It refuses to run on any host that is not in <see cref="AllowedHosts"/>.
+/// no gateway. Never install it on a production site.
 /// </summary>
 [AddInName("Mock card payment (test only)")]
-[AddInDescription("Test-only card checkout. No money moves. Runs only on the allowed hosts.")]
+[AddInDescription("Test-only card checkout. No money moves.")]
 public class MockCardCheckoutHandler : CheckoutHandler, IParameterOptions, ISavedCard, IRemotePartialCapture
 {
     private const string Sale = "Sale";
@@ -30,9 +30,6 @@ public class MockCardCheckoutHandler : CheckoutHandler, IParameterOptions, ISave
     [AddInLabel("Transaction type"), AddInParameter("TransactionType"), AddInParameterEditor(typeof(DropDownParameterEditor), "none=false")]
     public string TransactionType { get; set; } = Sale;
 
-    [AddInLabel("Allowed hosts (comma-separated; never a production host)"), AddInParameter("AllowedHosts"), AddInParameterEditor(typeof(TextParameterEditor), "")]
-    public string AllowedHosts { get; set; } = "localhost";
-
     public IEnumerable<ParameterOption> GetParameterOptions(string parameterName) => parameterName == "TransactionType"
         ? [new ParameterOption(Sale, Sale), new ParameterOption(AuthOnly, AuthOnly)]
         : [];
@@ -41,14 +38,12 @@ public class MockCardCheckoutHandler : CheckoutHandler, IParameterOptions, ISave
 
     public override OutputResult BeginCheckout(Order order, CheckoutParameters parameters)
     {
-        if (!HostAllowed(order)) return Refuse(order);
         LogEvent(order, "Mock checkout started");
         return Content(RenderForm(order, error: null));
     }
 
     public override OutputResult HandleRequest(Order order)
     {
-        if (!HostAllowed(order)) return Refuse(order);
         if (order.Complete) return PassToCart(order);
 
         var request = DwContext.Current!.Request;
@@ -147,34 +142,12 @@ public class MockCardCheckoutHandler : CheckoutHandler, IParameterOptions, ISave
 
     #endregion
 
-    #region Host guard
-
-    private bool HostAllowed(Order order)
-    {
-        var host = DwContext.Current?.Request.Url.Host;
-        if (MockGateway.IsHostAllowed(host, AllowedHosts)) return true;
-        LogError(order, "Mock card payment refused on host '{0}' (allowed: '{1}')", host ?? "", AllowedHosts);
-        return false;
-    }
-
-    /// <summary>The order stays a cart and the customer sees why.</summary>
-    private ContentOutputResult Refuse(Order order)
-    {
-        if (!order.Complete) CheckoutDone(order);
-        var host = DwContext.Current?.Request.Url.Host ?? "";
-        return Content(ResultPage(order, $"Mock card payment is not allowed on this host ({host}). Your order was not placed."));
-    }
-
-    #endregion
-
     #region ISavedCard
 
     public bool SavedCardSupported(Order order) => true;
 
     public string UseSavedCard(Order order)
     {
-        if (!HostAllowed(order)) return Refuse(order).Content;
-
         var card = Services.PaymentCard.GetById(order.SavedCardId);
         if (card is null || card.UserID != order.CustomerAccessUserId || card.PaymentID != order.PaymentMethodId)
         {

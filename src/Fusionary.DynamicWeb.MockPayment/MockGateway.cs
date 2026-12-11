@@ -91,16 +91,6 @@ public static class MockGateway
         return (year, month).CompareTo((today.Year, today.Month)) >= 0;
     }
 
-    /// <summary>
-    /// True when <paramref name="host"/> is in the comma-separated <paramref name="allowedHosts"/>
-    /// (case-insensitive). An empty list allows no host.
-    /// </summary>
-    public static bool IsHostAllowed(string? host, string? allowedHosts) =>
-        !string.IsNullOrWhiteSpace(host)
-        && (allowedHosts ?? string.Empty)
-            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Contains(host, StringComparer.OrdinalIgnoreCase);
-
     /// <summary>A new transaction number: "MOCK-" plus 12 upper-case hex characters.</summary>
     public static string NewTransactionNumber() => "MOCK-" + Guid.NewGuid().ToString("N")[..12].ToUpperInvariant();
 

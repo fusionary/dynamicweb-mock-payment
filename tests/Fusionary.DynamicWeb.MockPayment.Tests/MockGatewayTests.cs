@@ -71,19 +71,6 @@ public class MockGatewayTests
     public void Validate_returns_the_first_problem(string digits, string expiry, string cvc, string? expected) =>
         Assert.Equal(expected, MockGateway.Validate(digits, expiry, cvc, Today));
 
-    [Theory]
-    [InlineData("localhost", "localhost", true)]
-    [InlineData("LocalHost", "localhost", true)]
-    [InlineData("staging.example.com", "localhost, staging.example.com", true)]
-    [InlineData("www.example.com", "localhost, staging.example.com", false)]
-    [InlineData("localhost", "example.com", false)]
-    [InlineData("localhost", "", false)]   // empty list allows nothing
-    [InlineData("localhost", null, false)]
-    [InlineData("", "localhost", false)]
-    [InlineData("local", "localhost", false)] // no partial match
-    public void IsHostAllowed_matches_whole_host_names(string host, string? allowed, bool expected) =>
-        Assert.Equal(expected, MockGateway.IsHostAllowed(host, allowed));
-
     [Fact]
     public void Capture_fails_without_a_transaction_number() =>
         Assert.Equal(MockCaptureState.Failed, MockGateway.Capture("", 100, 1000, 0, true).State);
